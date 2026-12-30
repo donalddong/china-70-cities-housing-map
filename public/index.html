@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>中国 70 个大中城市房价与宏观人口地图（2016–2026）</title>
+  <meta name="description" content="基于国家统计局70城10年房价指数、各省市GDP、人均可支配收入、人口流动与出生率公开数据的交互式可视化分析地图。" />
+  <link rel="stylesheet" href="./styles.css" />
+  <script src="./vendor/echarts.min.js"></script>
+</head>
+<body>
+  <div id="loading-mask" class="loading-mask">
+    <div class="spinner"></div>
+    <span>正在加载 70 城 10 年房价与宏观数据...</span>
+  </div>
+
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <h1>中国 70 城房价与宏观地图</h1>
+        <span class="brand-meta" id="brand-meta">国家统计局 2015.12–2026.11 · 70 个大中城市</span>
+      </div>
+
+      <nav class="nav-views" aria-label="视图切换">
+        <button class="view-btn active" data-view="map" id="btn-view-map">地图洞察</button>
+        <button class="view-btn" data-view="scatter" id="btn-view-scatter">相关性散点</button>
+        <button class="view-btn" data-view="table" id="btn-view-table">70 城数据表</button>
+      </nav>
+
+      <div class="topbar-controls">
+        <div class="search-wrap">
+          <svg class="search-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2">
+            <circle cx="9" cy="9" r="6"></circle>
+            <line x1="13.5" y1="13.5" x2="17.5" y2="17.5"></line>
+          </svg>
+          <input id="city-search" class="search-input" type="text" placeholder="搜索城市（如 杭州、成都）" autocomplete="off" />
+          <div id="search-dropdown" class="search-dropdown"></div>
+        </div>
+
+        <div class="tier-filter" role="group" aria-label="城市能级筛选">
+          <button class="tier-btn active" data-tier="all">全部</button>
+          <button class="tier-btn" data-tier="一线">一线</button>
+          <button class="tier-btn" data-tier="二线">二线</button>
+          <button class="tier-btn" data-tier="三线">三线</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <section class="metric-ribbon" id="metric-ribbon">
+    <div class="metric-ribbon-inner">
+      <div class="metric-tabs" role="tablist" aria-label="地图指标切换">
+        <button class="metric-tab active" data-metric="change10y">10 年房价涨跌</button>
+        <button class="metric-tab" data-metric="drawdown">高点以来回撤</button>
+        <button class="metric-tab" data-metric="refPrice">参考均价与房价收入比</button>
+        <button class="metric-tab" data-metric="gdp">城市 GDP</button>
+        <button class="metric-tab" data-metric="income">人均可支配收入</button>
+        <button class="metric-tab" data-metric="demographics">人口流动与出生率</button>
+      </div>
+
+      <div class="sub-controls" id="sub-controls"></div>
+    </div>
+  </section>
+
+  <main class="workspace" id="workspace">
+    <!-- Left Primary Analytical Stage -->
+    <section class="stage-panel">
+      <!-- View 1: Map -->
+      <div id="view-map">
+        <div class="summary-strip" id="summary-strip">
+          <div class="summary-cell">
+            <div class="summary-label" id="sum-label-1">样本中位数</div>
+            <div class="summary-value tabular" id="sum-val-1">--</div>
+            <div class="summary-sub" id="sum-sub-1">--</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label" id="sum-label-2">最高城市</div>
+            <div class="summary-value tabular" id="sum-val-2">--</div>
+            <div class="summary-sub" id="sum-sub-2">--</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label" id="sum-label-3">最低城市</div>
+            <div class="summary-value tabular" id="sum-val-3">--</div>
+            <div class="summary-sub" id="sum-sub-3">--</div>
+          </div>
+          <div class="summary-cell">
+            <div class="summary-label" id="sum-label-4">分布概况</div>
+            <div class="summary-value tabular" id="sum-val-4">--</div>
+            <div class="summary-sub" id="sum-sub-4">--</div>
+          </div>
+        </div>
+
+        <div class="map-wrapper">
+          <div class="map-overlay-bar">
+            <span class="map-caption" id="map-caption">气泡颜色代表当前指标，大小代表常住人口规模；点击任意城市查看 10 年全维度档案</span>
+            <button class="map-reset-btn" id="btn-map-reset">重置视野</button>
+          </div>
+          <div id="china-map"></div>
+        </div>
+
+        <div class="map-footnote">
+          <span id="map-source-note">数据来源：国家统计局 70 个大中城市住宅销售价格月度指数（2015.12–2026.11）、各省市统计公报/统计年鉴及市场参考挂牌均价。</span>
+          <span>底图边界：中国标准省级行政区划（含南海诸岛）</span>
+        </div>
+      </div>
+
+      <!-- View 2: Scatter Correlation Analyzer -->
+      <div id="view-scatter" class="hidden">
+        <div class="scatter-toolbar">
+          <div class="scatter-selectors">
+            <label class="select-group">
+              <span>横轴 X：</span>
+              <select id="scatter-x" class="select-control"></select>
+            </label>
+            <label class="select-group">
+              <span>纵轴 Y：</span>
+              <select id="scatter-y" class="select-control"></select>
+            </label>
+            <label class="select-group">
+              <span>气泡大小：</span>
+              <select id="scatter-size" class="select-control">
+                <option value="residentPop">常住人口</option>
+                <option value="gdp">GDP 总量</option>
+              </select>
+            </label>
+          </div>
+          <div class="corr-badge tabular" id="corr-badge">皮尔逊相关系数 r = --</div>
+        </div>
+        <div id="scatter-chart"></div>
+        <div class="map-footnote">
+          <span>提示：点击任意城市散点可在右侧查看该城市 10 年房价与宏观人口完整走势；虚线为线性回归趋势线。</span>
+          <span id="scatter-count-note">有效样本：70 城</span>
+        </div>
+      </div>
+
+      <!-- View 3: Full 70-City Sortable Data Table -->
+      <div id="view-table" class="hidden">
+        <div class="table-toolbar">
+          <div class="table-toolbar-left">
+            <h2 class="table-title">70 个大中城市核心指标一览表</h2>
+            <span class="brand-meta" id="table-count-label">显示 70 个城市</span>
+          </div>
+          <button class="export-btn" id="btn-export-csv">导出 CSV</button>
+        </div>
+        <div class="table-scroll">
+          <table class="data-table" id="cities-table">
+            <thead>
+              <tr>
+                <th data-sort="name">城市</th>
+                <th data-sort="tier">能级</th>
+                <th data-sort="change10ySecond">10年二手房</th>
+                <th data-sort="change10yNew">10年新房</th>
+                <th data-sort="drawdownSecond">峰值回撤</th>
+                <th data-sort="yoySecond">最新同比</th>
+                <th data-sort="refPriceSecond">参考均价(元/㎡)</th>
+                <th data-sort="priceToIncomeRatio">房价收入比</th>
+                <th data-sort="gdp">GDP(亿元)</th>
+                <th data-sort="urbanIncome">城镇可支配收入(元)</th>
+                <th data-sort="residentPop">常住人口(万)</th>
+                <th data-sort="popChange5yPct">近5年人口%</th>
+                <th data-sort="birthRate">出生率(‰)</th>
+              </tr>
+            </thead>
+            <tbody id="cities-tbody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- Right Sticky City Dossier -->
+    <aside class="dossier-panel" id="dossier-panel" aria-label="城市详情档案">
+      <div class="dossier-header">
+        <div>
+          <div class="dossier-title-row">
+            <h2 class="dossier-city" id="dossier-city-name">--</h2>
+            <span class="tier-tag t1" id="dossier-tier-tag">--</span>
+          </div>
+          <div class="dossier-sub" id="dossier-city-sub">--</div>
+        </div>
+        <div class="compare-controls">
+          <select id="compare-select" class="compare-select" aria-label="添加对比城市">
+            <option value="">+ 叠加对比城市</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="compare-chips" id="compare-chips"></div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">10年二手房累计</div>
+          <div class="kpi-val tabular" id="kpi-10y-sec">--</div>
+          <div class="kpi-note tabular" id="kpi-10y-new">新房 --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">二手房高点回撤</div>
+          <div class="kpi-val tabular" id="kpi-drawdown">--</div>
+          <div class="kpi-note tabular" id="kpi-peak-month">高点 --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">参考均价 / 收入比</div>
+          <div class="kpi-val tabular" id="kpi-ref-price">--</div>
+          <div class="kpi-note tabular" id="kpi-pir">房价收入比 --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label" id="kpi-gdp-label">城市 GDP</div>
+          <div class="kpi-val tabular" id="kpi-gdp">--</div>
+          <div class="kpi-note tabular" id="kpi-gdp-pc">人均 --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label" id="kpi-inc-label">城镇人均可支配收入</div>
+          <div class="kpi-val tabular" id="kpi-income">--</div>
+          <div class="kpi-note tabular" id="kpi-income-all">全体 --</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">常住人口 / 出生率</div>
+          <div class="kpi-val tabular" id="kpi-pop">--</div>
+          <div class="kpi-note tabular" id="kpi-pop-br">出生率 --</div>
+        </div>
+      </div>
+
+      <div class="chart-section">
+        <div class="chart-head">
+          <h3 class="chart-title">10 年房价月度指数走势（2016.11 = 100）</h3>
+          <div class="chart-sub-tabs" id="housing-chart-tabs">
+            <button class="mini-tab active" data-htab="both">新房 + 二手</button>
+            <button class="mini-tab" data-htab="sec">二手对比</button>
+            <button class="mini-tab" data-htab="new">新房对比</button>
+          </div>
+        </div>
+        <div id="housing-trend-chart" class="chart-canvas"></div>
+      </div>
+
+      <div class="chart-section">
+        <div class="chart-head">
+          <h3 class="chart-title">宏观经济与人口基本面（2016–2025）</h3>
+          <div class="chart-sub-tabs" id="macro-chart-tabs">
+            <button class="mini-tab active" data-mtab="gdp">GDP</button>
+            <button class="mini-tab" data-mtab="income">收入</button>
+            <button class="mini-tab" data-mtab="pop">人口</button>
+            <button class="mini-tab" data-mtab="birth">出生率</button>
+          </div>
+        </div>
+        <div id="macro-trend-chart" class="chart-canvas-sm"></div>
+      </div>
+
+      <div class="dossier-footer" id="dossier-footer">
+        口径说明：房价指数由国家统计局月度环比定基连乘计算（2016年11月=100）；房价收入比按人均30㎡（三口之家90㎡）与城镇居民人均可支配收入测算；若某城市最新年份未公布市级出生率，则标注“省级参考”。
+      </div>
+    </aside>
+  </main>
+
+  <script src="./app.js"></script>
+</body>
+</html>

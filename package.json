@@ -1,0 +1,14 @@
+{
+  "name": "china-70-cities-housing-map",
+  "version": "1.0.0",
+  "description": "中国70个大中城市房价与宏观人口地图（10年房价涨跌、GDP、人均可支配收入、人口流动、出生率），支持 GitHub Pages 一键部署",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "deploy": "bash scripts/deploy.sh"
+  },
+  "dependencies": {
+    "echarts": "^5.6.0",
+    "express": "^4.21.2"
+  }
+}
